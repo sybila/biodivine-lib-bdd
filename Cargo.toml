@@ -11,8 +11,15 @@ readme = "README.md"
 keywords = ["bdd", "boolean-expression", "symbolic"]
 categories = ["data-structures", "mathematics", "science"]
 license = "MIT"
-# Don't publish the test data with the package.
-exclude = [ "res/test_expressions/*", "res/test_results/*" ]
+# Don't publish the test data and the development tooling with the package.
+exclude = [
+    "res/test_expressions/*",
+    "res/test_results/*",
+    ".github",
+    ".releasenotes.yml",
+    "AGENTS.md",
+    "Makefile",
+]
 
 [badges]
 travis-ci = { repository = "sybila/biodivine-lib-bdd" }
