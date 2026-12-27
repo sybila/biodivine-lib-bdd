@@ -245,8 +245,37 @@ fn sample_big_rational_probability<R: Rng + ?Sized>(rng: &mut R, prob: &BigRatio
 
 #[cfg(test)]
 mod tests {
-    use crate::random_sampling::NaiveSampler;
-    use crate::{BddValuation, BddVariable, BddVariableSet};
+    use crate::random_sampling::{NaiveSampler, SamplingMethod};
+    use crate::{BddPointer, BddValuation, BddVariable, BddVariableSet};
+
+    /// Always returns the same value, so it does not need a random number generator.
+    struct ConstantSampler(bool);
+
+    impl SamplingMethod for ConstantSampler {
+        fn sample_decision_node(&mut self, _node: BddPointer) -> bool {
+            self.0
+        }
+
+        fn sample_skipped_node(&mut self, _var: BddVariable) -> bool {
+            self.0
+        }
+    }
+
+    #[test]
+    fn test_custom_sampling_method() {
+        let set = BddVariableSet::new_anonymous(4);
+        let bdd = set.eval_expression_string("(x_0 | x_1) & !x_2");
+
+        let low = bdd.random_valuation_sample(&mut ConstantSampler(false));
+        assert_eq!(low.unwrap().into_vector(), vec![false, true, false, false]);
+        let high = bdd.random_valuation_sample(&mut ConstantSampler(true));
+        assert_eq!(high.unwrap().into_vector(), vec![true, true, false, true]);
+        let none = set.mk_false();
+        assert!(
+            none.random_valuation_sample(&mut ConstantSampler(true))
+                .is_none()
+        );
+    }
 
     #[test]
     fn test_uniform_sampling() {

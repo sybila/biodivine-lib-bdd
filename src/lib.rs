@@ -50,6 +50,13 @@
 //! }
 //! ```
 //!
+//! ## WebAssembly
+//!
+//! The library compiles for `wasm32-unknown-unknown`. Operations that need randomness use a generator
+//! from the [`rand`](https://docs.rs/rand/0.8) crate (version 0.8) that you provide. On this target, you
+//! can create one from your own seed (e.g. `StdRng::seed_from_u64`). In a JavaScript environment, you
+//! can also enable the `js` feature of `getrandom` 0.2 to use `rand::thread_rng`.
+//!
 
 use std::collections::{HashMap, HashSet};
 
