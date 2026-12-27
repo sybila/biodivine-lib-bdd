@@ -12,11 +12,59 @@ on:
     branches:
       - '*'
 
+env:
+  CARGO_TERM_COLOR: always
+  # Keep equal to `rust-version` and `min-rust-version` of the `validate` job.
+  RUST_VERSION: "1.99.0"
+  MIN_RUST_VERSION: "1.88.0"
+
 jobs:
+  # Checks the crate with all features enabled.
   validate:
     uses: sybila/github-workflows/.github/workflows/rust-build-and-check.yml@main
     with:
-      rust-version: "1.90.0"
+      rust-version: "1.99.0"
       min-rust-version: "1.88.0"
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      # Lets the shared workflow push `cargo fmt` fixes to pull request branches (optional).
+      FORMAT_PUSH_TOKEN: ${{ secrets.FORMAT_PUSH_TOKEN }}
+
+  # Checks the crate without the optional features. The lints also cover the tests and examples, which
+  # the shared workflow does not lint.
+  default-features:
+    name: Default features
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: "-D warnings"
+      RUSTDOCFLAGS: "-D warnings"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.MIN_RUST_VERSION }}
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: clippy
+      # Without the tests and examples, because they enable the default features of `rand`.
+      - run: cargo "+$RUST_VERSION" check
+      - run: cargo "+$MIN_RUST_VERSION" check
+      - run: cargo "+$RUST_VERSION" clippy --all-targets -- -D warnings
+      - run: cargo "+$RUST_VERSION" clippy --all-targets --all-features -- -D warnings
+      - run: cargo "+$RUST_VERSION" test
+      - run: cargo "+$RUST_VERSION" doc --no-deps
+
+  wasm:
+    name: WebAssembly
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: "-D warnings"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: wasm32-unknown-unknown
+      - run: cargo "+$RUST_VERSION" build --target wasm32-unknown-unknown
+      - run: cargo "+$RUST_VERSION" build --target wasm32-unknown-unknown --features serde
