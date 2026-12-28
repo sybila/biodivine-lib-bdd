@@ -2,18 +2,18 @@
 //!
 //! All samplers are generic over a caller-supplied random number generator
 //! implementing [`rand::Rng`]. This crate deliberately does not enable
-//! `rand`'s OS-entropy-backed generators (`thread_rng`/`sys_rng`), so it
-//! compiles for `wasm32-unknown-unknown` out of the box. On WebAssembly,
-//! seed a pure generator such as `rand::rngs::StdRng` or
+//! `rand`'s `std`/`getrandom` features (which back `thread_rng`/`OsRng`),
+//! so it compiles for `wasm32-unknown-unknown` out of the box. On
+//! WebAssembly, seed a pure generator such as `rand::rngs::StdRng` or
 //! `rand::rngs::SmallRng` from an entropy source available to your
 //! application (for example the JavaScript `crypto.getRandomValues` API)
 //! and pass it in, exactly as on any other platform.
 
 use crate::{Bdd, BddPointer, BddValuation, BddVariable};
-use num_bigint::{BigInt, BigUint};
+use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, ToPrimitive, Zero};
-use rand::{Rng, RngExt};
+use rand::Rng;
 
 /// Describes a method that can be used to sample a random valuation from a [`Bdd`]
 /// by sampling random Boolean values for given BDD nodes and skipped variables.
@@ -56,11 +56,11 @@ impl<R: Rng + Sized> From<R> for NaiveSampler<R> {
 
 impl<R: Rng + Sized> SamplingMethod for NaiveSampler<R> {
     fn sample_decision_node(&mut self, _node: BddPointer) -> bool {
-        self.0.random_bool(0.5)
+        self.0.gen_bool(0.5)
     }
 
     fn sample_skipped_node(&mut self, _var: BddVariable) -> bool {
-        self.0.random_bool(0.5)
+        self.0.gen_bool(0.5)
     }
 }
 
@@ -92,7 +92,7 @@ impl<R: Rng + Sized> SamplingMethod for UniformValuationSampler<R> {
     }
 
     fn sample_skipped_node(&mut self, _var: BddVariable) -> bool {
-        self.rng.random_bool(0.5) // Skipped nodes are already uniform.
+        self.rng.gen_bool(0.5) // Skipped nodes are already uniform.
     }
 }
 
@@ -222,7 +222,7 @@ impl Bdd {
 fn sample_big_rational_probability<R: Rng + ?Sized>(rng: &mut R, prob: &BigRational) -> bool {
     // If the rational can be successfully represented as a `u32` ratio, we can use primitives.
     if let (Some(numer), Some(denom)) = (prob.numer().to_u32(), prob.denom().to_u32()) {
-        return rng.random_ratio(numer, denom);
+        return rng.gen_ratio(numer, denom);
     }
 
     let n = prob.numer(); // Numerator
@@ -247,51 +247,23 @@ fn sample_big_rational_probability<R: Rng + ?Sized>(rng: &mut R, prob: &BigRatio
         return true;
     }
 
-    // `num-bigint`'s `rand` feature (which provided `Rng::random_range` for
-    // `BigInt`) pins `rand` 0.8 and hence cannot be used, so sample a
-    // uniform integer in `[0, d)` directly from `RngCore` instead.
-    let numerator = n
-        .to_biguint()
-        .expect("Numerator is non-negative (checked above).");
-    let denominator = d
-        .to_biguint()
-        .expect("Denominator is positive (checked above).");
-    sample_uniform_big_uint(rng, &denominator) < numerator
-}
+    // Generate a random `BigInt` `r_int` in the range [0, d-1]
+    // (`gen_range(low..high)` generates in `[low, high)`). This uses
+    // `num-bigint`'s `rand` feature, which provides `SampleUniform`
+    // for `BigInt` on top of the `rand` 0.8 `Rng` trait.
+    // Note: We need to clone `d` because `gen_range` takes `self` by value.
+    let r_int = rng.gen_range(BigInt::zero()..d.clone());
 
-/// Sample a uniformly distributed integer in the range `[0, bound)`.
-///
-/// `bound` must be positive. The sample is drawn uniformly from
-/// `[0, 2^bits)` (where `bits` is the bit length of `bound`) and rejected
-/// if it is `>= bound`; since `bound > 2^(bits - 1)`, the acceptance
-/// probability is always greater than 1/2.
-fn sample_uniform_big_uint<R: Rng + ?Sized>(rng: &mut R, bound: &BigUint) -> BigUint {
-    debug_assert!(!bound.is_zero(), "Bound must be positive.");
-    let bits = bound.bits() as usize;
-    let num_bytes = bits.div_ceil(8);
-    let excess_bits = num_bytes * 8 - bits;
-
-    loop {
-        let mut buffer = vec![0u8; num_bytes];
-        rng.fill_bytes(&mut buffer);
-        if excess_bits > 0 {
-            // Keep only the low `8 - excess_bits` bits of the most
-            // significant byte, so the candidate is in `[0, 2^bits)`.
-            buffer[0] &= (1u8 << (8 - excess_bits)) - 1;
-        }
-        let candidate = BigUint::from_bytes_be(&buffer);
-        if candidate < *bound {
-            return candidate;
-        }
-    }
+    // Check if `r_int` is less than `n`
+    r_int < *n
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{sample_big_rational_probability, sample_uniform_big_uint};
+    use super::sample_big_rational_probability;
     use crate::random_sampling::NaiveSampler;
     use crate::{BddValuation, BddVariable, BddVariableSet};
-    use num_bigint::{BigInt, BigUint};
+    use num_bigint::BigInt;
     use num_rational::BigRational;
     use num_traits::{One, ToPrimitive, Zero};
     use rand::{SeedableRng, rngs::StdRng};
@@ -347,37 +319,6 @@ mod tests {
     }
 
     #[test]
-    fn test_sample_uniform_big_uint() {
-        let mut rng = StdRng::seed_from_u64(42);
-
-        // Bound 1: the only possible result is 0.
-        assert_eq!(
-            sample_uniform_big_uint(&mut rng, &BigUint::one()),
-            BigUint::zero()
-        );
-
-        // A bound that is not a power of two, exercising rejection sampling.
-        let bound = BigUint::from(100u32);
-        for _ in 0..1_000 {
-            assert!(sample_uniform_big_uint(&mut rng, &bound) < bound);
-        }
-
-        // A bound with a bit length not divisible by 8, exercising the
-        // masking of excess bits in the most significant byte.
-        let bound = (BigUint::one() << 65u32) + BigUint::from(12345u32);
-        let mut seen_large = false;
-        for _ in 0..1_000 {
-            let sample = sample_uniform_big_uint(&mut rng, &bound);
-            assert!(sample < bound);
-            seen_large |= sample >= (BigUint::one() << 64u32);
-        }
-        // With 1_000 uniform draws, values above 2^64 are overwhelmingly
-        // likely to occur; this guards against a mask that truncates the
-        // range to the low bits.
-        assert!(seen_large);
-    }
-
-    #[test]
     fn test_sample_big_rational_probability_large_denominator() {
         let mut rng = StdRng::seed_from_u64(42);
 
@@ -397,17 +338,17 @@ mod tests {
         // A probability of (2^64 + 1) / 2^65, i.e. just above 1/2. The
         // ratio is irreducible (the numerator is odd, the denominator a
         // power of two), so `BigRational::new` cannot reduce it to a
-        // `u32` ratio and sampling must take the `BigInt` path rather
-        // than the `random_ratio` fast path. The denominator's bit
-        // length (66) is also not divisible by 8, exercising the
-        // excess-bit masking in `sample_uniform_big_uint`.
+        // `u32` ratio and sampling must take the `BigInt` (`gen_range`)
+        // path rather than the `gen_ratio` fast path. The denominator's
+        // bit length (66) is also not divisible by 8, exercising the
+        // excess-bit masking in `num-bigint`'s `gen_biguint`.
         let prob = BigRational::new(
             (BigInt::one() << 64u32) + BigInt::one(),
             BigInt::one() << 65u32,
         );
         // Guard against the ratio ever degenerating to the `u32` fast
         // path again: if the denominator fitted in `u32`, this test
-        // would no longer exercise the new code.
+        // would no longer exercise the `BigInt` path.
         assert!(prob.denom().to_u32().is_none());
         assert!(prob.numer().to_u32().is_none());
 

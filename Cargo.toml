@@ -23,22 +23,22 @@ maintenance = { status = "actively-developed" }
 fxhash = "0.2.1"
 # `rand` is used only through generic `R: rand::Rng` bounds: every random
 # operation takes a caller-supplied generator, so this crate never needs an
-# OS entropy source itself. Enabling `rand`'s default features would pull in
-# `sys_rng`/`thread_rng` and hence `getrandom`, which does not compile for
-# `wasm32-unknown-unknown` without its `wasm_js`/`js` backend. Keeping
-# `default-features = false` (only the pure, platform-independent `std_rng`
-# generator; `SmallRng` needs no feature in `rand` 0.10) makes the crate
-# build for WebAssembly out of the box, while callers on any platform remain
-# free to enable `thread_rng` (or a wasm-specific entropy source) in their
-# own `rand` dependency.
-rand = { version = "0.10", default-features = false, features = ["std", "std_rng"] }
-# `num-bigint` stays on 0.4: `num-rational` 0.4.2 (the latest release)
-# depends on `num-bigint` 0.4, and `BigRational::new` requires a `BigInt`
-# of the same version, so 0.5 would duplicate the crate and break the
-# interop in `random_sampling`. Deliberately no `rand`/`rand_0_10` feature
-# either: uniform sampling of big integers is implemented directly on
-# `rand::Rng` (`fill_bytes`) in `random_sampling`, so it is not needed.
-num-bigint = "0.4.6"
+# OS entropy source itself. `rand`'s `std` feature would pull in
+# `getrandom` (and `libc`), which does not compile for
+# `wasm32-unknown-unknown` without its `js` backend. Keeping
+# `default-features = false` (only the pure, platform-independent
+# `std_rng`/`small_rng` generators) makes the crate build for
+# WebAssembly out of the box, while callers on any platform remain free
+# to enable `rand`'s default features in their own dependency. Staying
+# on `rand` 0.8 also lets us use `num-bigint`'s `rand` feature for
+# `BigInt` sampling instead of reimplementing it here; that feature
+# depends on `rand` with `default-features = false`, so it pulls in no
+# `getrandom` either. (Newer `rand` versions cannot be used for this:
+# `num-bigint` 0.4's `rand` feature only supports `rand` 0.8, and
+# `num-bigint` 0.5's `rand_0_9`/`rand_0_10` features are unusable
+# because `num-rational` 0.4.2 still depends on `num-bigint` 0.4.)
+rand = { version = "0.8", default-features = false, features = ["alloc", "std_rng", "small_rng"] }
+num-bigint = { version = "0.4.6", features = ["rand"] }
 num-traits = "0.2.19"
 num-rational = "0.4.2"
 serde = { version = "1.0", optional = true, features = ["derive"] }
