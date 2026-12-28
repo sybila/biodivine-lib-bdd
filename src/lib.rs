@@ -50,6 +50,11 @@
 //! }
 //! ```
 //!
+//! The crate compiles for `wasm32-unknown-unknown` with default features.
+//! Random operations take a caller-supplied `rand::Rng` and the crate does
+//! not enable `rand`'s OS-entropy-backed generators, so no `getrandom`
+//! backend is needed; see the [`random_sampling`] module for details.
+//!
 
 use std::collections::{HashMap, HashSet};
 

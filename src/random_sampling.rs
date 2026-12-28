@@ -1,3 +1,14 @@
+//! Random sampling of valuations from a [`Bdd`].
+//!
+//! All samplers are generic over a caller-supplied random number generator
+//! implementing [`rand::Rng`]. This crate deliberately does not enable
+//! `rand`'s `std`/`getrandom` features (which back `thread_rng`/`OsRng`),
+//! so it compiles for `wasm32-unknown-unknown` out of the box. On
+//! WebAssembly, seed a pure generator such as `rand::rngs::StdRng` or
+//! `rand::rngs::SmallRng` from an entropy source available to your
+//! application (for example the JavaScript `crypto.getRandomValues` API)
+//! and pass it in, exactly as on any other platform.
+
 use crate::{Bdd, BddPointer, BddValuation, BddVariable};
 use num_bigint::BigInt;
 use num_rational::BigRational;
@@ -27,9 +38,10 @@ pub trait SamplingMethod {
 /// ```
 /// # use biodivine_lib_bdd::BddVariableSet;
 /// # use biodivine_lib_bdd::random_sampling::NaiveSampler;
+/// # use rand::{rngs::StdRng, SeedableRng};
 /// # let set = BddVariableSet::new_anonymous(4);
 /// # let bdd = set.eval_expression_string("x_0 & x_1 | x_3");
-/// let rng = rand::thread_rng();
+/// let rng = StdRng::seed_from_u64(42);
 /// let mut sampling = NaiveSampler::from(rng);
 /// let _ = bdd.random_valuation_sample(&mut sampling);
 /// ```
@@ -60,10 +72,11 @@ impl<R: Rng + Sized> SamplingMethod for NaiveSampler<R> {
 ///
 /// ```
 /// # use biodivine_lib_bdd::BddVariableSet;
-/// # use biodivine_lib_bdd::random_sampling::{NaiveSampler, UniformValuationSampler};
+/// # use biodivine_lib_bdd::random_sampling::UniformValuationSampler;
+/// # use rand::{rngs::StdRng, SeedableRng};
 /// # let set = BddVariableSet::new_anonymous(4);
 /// # let bdd = set.eval_expression_string("x_0 & x_1 | x_3");
-/// let rng = rand::thread_rng();
+/// let rng = StdRng::seed_from_u64(42);
 /// let mut sampling = bdd.mk_uniform_valuation_sampler(rng);
 /// let _ = bdd.random_valuation_sample(&mut sampling);
 /// ```
@@ -234,8 +247,10 @@ fn sample_big_rational_probability<R: Rng + ?Sized>(rng: &mut R, prob: &BigRatio
         return true;
     }
 
-    // Generate a random BigInt `r_int` in the range [0, d-1]
-    // `gen_range(low..high)` generates in `[low, high)`
+    // Generate a random `BigInt` `r_int` in the range [0, d-1]
+    // (`gen_range(low..high)` generates in `[low, high)`). This uses
+    // `num-bigint`'s `rand` feature, which provides `SampleUniform`
+    // for `BigInt` on top of the `rand` 0.8 `Rng` trait.
     // Note: We need to clone `d` because `gen_range` takes `self` by value.
     let r_int = rng.gen_range(BigInt::zero()..d.clone());
 
@@ -247,6 +262,7 @@ fn sample_big_rational_probability<R: Rng + ?Sized>(rng: &mut R, prob: &BigRatio
 mod tests {
     use crate::random_sampling::NaiveSampler;
     use crate::{BddValuation, BddVariable, BddVariableSet};
+    use rand::{SeedableRng, rngs::StdRng};
 
     #[test]
     fn test_uniform_sampling() {
@@ -262,7 +278,7 @@ mod tests {
 
         // First, test uniform sampling:
 
-        let rng = rand::thread_rng();
+        let rng = StdRng::seed_from_u64(42);
         let mut uniform = bdd.mk_uniform_valuation_sampler(rng);
 
         let mut found = 0u32;
@@ -278,7 +294,7 @@ mod tests {
         assert!(found > 888 && found < 1_333, "{} not in [888, 1333]", found);
 
         // Now compare it to naive sampling:
-        let rng = rand::thread_rng();
+        let rng = StdRng::seed_from_u64(43);
         let mut naive = NaiveSampler::from(rng);
 
         let mut found = 0u32;
