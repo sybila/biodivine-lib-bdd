@@ -1,5 +1,5 @@
 use crate::{Bdd, BddPartialValuation, BddValuation, BddVariable};
-use rand::Rng;
+use rand::{Rng, RngExt};
 use std::cmp::max;
 
 /// Utilities for extracting interesting valuations and paths from a `Bdd`.

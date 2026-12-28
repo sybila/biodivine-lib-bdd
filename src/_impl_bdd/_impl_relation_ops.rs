@@ -1,6 +1,6 @@
 use crate::{Bdd, BddNode, BddPartialValuation, BddPointer, BddVariable};
 use fxhash::FxBuildHasher;
-use rand::Rng;
+use rand::{Rng, RngExt};
 use std::collections::HashMap;
 
 /// Advanced relation-like operations for `Bdd`s.

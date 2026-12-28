@@ -19,7 +19,7 @@
 
 use crate::*;
 use rand::prelude::StdRng;
-use rand::{RngCore, SeedableRng};
+use rand::{Rng, SeedableRng};
 
 #[derive(Debug)]
 enum BddOp {

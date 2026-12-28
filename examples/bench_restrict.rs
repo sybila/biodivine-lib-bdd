@@ -1,6 +1,6 @@
 use biodivine_lib_bdd::{Bdd, BddPartialValuation};
 use rand::prelude::{SliceRandom, StdRng};
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use std::time::Instant;
 
 fn main() {

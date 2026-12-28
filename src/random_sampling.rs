@@ -2,7 +2,7 @@
 //!
 //! All samplers are generic over a caller-supplied random number generator
 //! implementing [`rand::Rng`]. This crate deliberately does not enable
-//! `rand`'s OS-entropy-backed generators (`thread_rng`/`os_rng`), so it
+//! `rand`'s OS-entropy-backed generators (`thread_rng`/`sys_rng`), so it
 //! compiles for `wasm32-unknown-unknown` out of the box. On WebAssembly,
 //! seed a pure generator such as `rand::rngs::StdRng` or
 //! `rand::rngs::SmallRng` from an entropy source available to your
@@ -13,7 +13,7 @@ use crate::{Bdd, BddPointer, BddValuation, BddVariable};
 use num_bigint::{BigInt, BigUint};
 use num_rational::BigRational;
 use num_traits::{One, ToPrimitive, Zero};
-use rand::{Rng, RngCore};
+use rand::{Rng, RngExt};
 
 /// Describes a method that can be used to sample a random valuation from a [`Bdd`]
 /// by sampling random Boolean values for given BDD nodes and skipped variables.
@@ -265,7 +265,7 @@ fn sample_big_rational_probability<R: Rng + ?Sized>(rng: &mut R, prob: &BigRatio
 /// `[0, 2^bits)` (where `bits` is the bit length of `bound`) and rejected
 /// if it is `>= bound`; since `bound > 2^(bits - 1)`, the acceptance
 /// probability is always greater than 1/2.
-fn sample_uniform_big_uint<R: RngCore + ?Sized>(rng: &mut R, bound: &BigUint) -> BigUint {
+fn sample_uniform_big_uint<R: Rng + ?Sized>(rng: &mut R, bound: &BigUint) -> BigUint {
     debug_assert!(!bound.is_zero(), "Bound must be positive.");
     let bits = bound.bits() as usize;
     let num_bytes = bits.div_ceil(8);
