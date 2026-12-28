@@ -57,3 +57,24 @@ jobs:
       - run: cargo "+$RUST_VERSION" test --no-default-features
 
       - run: cargo "+$RUST_VERSION" doc --no-deps --no-default-features
+
+  # The crate must compile for WebAssembly with default features: all random
+  # operations take a caller-supplied `rand::Rng`, so no OS entropy source
+  # (`getrandom`) may be pulled in. Compile-only check (running the tests
+  # would need a wasm test runner); the tests and examples are checked for
+  # compilation via `--all-targets`.
+  wasm:
+    name: WebAssembly
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: "-D warnings"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: wasm32-unknown-unknown, wasm32-wasip1
+      - run: cargo "+$RUST_VERSION" check --target wasm32-unknown-unknown
+      - run: cargo "+$RUST_VERSION" check --target wasm32-unknown-unknown --all-features
+      - run: cargo "+$RUST_VERSION" check --target wasm32-unknown-unknown --all-targets --all-features
+      - run: cargo "+$RUST_VERSION" check --target wasm32-wasip1 --all-features

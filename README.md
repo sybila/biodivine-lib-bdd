@@ -63,6 +63,8 @@ fn main() {
 }
 ```
 
+**WebAssembly:** The crate compiles for `wasm32-unknown-unknown` (and `wasm32-wasip1`) with default features. All random operations (`random_valuation`, `random_clause`, `pick_random`, the samplers in `random_sampling`, ...) take a caller-supplied random number generator implementing `rand::Rng`, and the crate deliberately does not enable `rand`'s OS-entropy-backed generators (`thread_rng`/`os_rng`), so no `getrandom` backend is required. On WebAssembly, seed a pure generator such as `rand::rngs::StdRng` or `rand::rngs::SmallRng` from an entropy source available to your application (for example the JavaScript `crypto.getRandomValues` API) and pass it in; on native platforms you can instead enable `rand`'s default features in your own application and use `rand::rng()`.
+
 **Correctness:** At the moment, the project has a quite good test coverage (including a simple formula fuzzer) and is used in multiple applications. However, in case of any unexpected behaviour, please submit an issue here. There are many edge cases which we may have not considered.
 
 **Completeness:** Even though the library can support a wide range of applications, the API is still missing some features provided by other BDD libraries. Furthermore, the performance of some methods could be definitely improved. If you find that something is either missing or unexpectedly slow/impractical to implement, feel free to create an issue with a feature request, or send us a pull request! 

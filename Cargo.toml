@@ -21,8 +21,20 @@ maintenance = { status = "actively-developed" }
 
 [dependencies]
 fxhash = "0.2.1"
-rand = "0.8" # TODO: Can't update `rand` until supported by `num-bigint`.
-num-bigint = {  version = "0.4.6", features = ["rand"] }
+# `rand` is used only through generic `R: rand::Rng` bounds: every random
+# operation takes a caller-supplied generator, so this crate never needs an
+# OS entropy source itself. Enabling `rand`'s default features would pull in
+# `os_rng`/`thread_rng` and hence `getrandom`, which does not compile for
+# `wasm32-unknown-unknown` without its `wasm_js`/`js` backend. Keeping
+# `default-features = false` (only the pure, platform-independent `std_rng`
+# and `small_rng` generators) makes the crate build for WebAssembly out of
+# the box, while callers on any platform remain free to enable `thread_rng`
+# (or a wasm-specific entropy source) in their own `rand` dependency.
+rand = { version = "0.9", default-features = false, features = ["std", "std_rng", "small_rng"] }
+# Deliberately no `rand` feature here: `num-bigint`'s `rand` feature pins
+# `rand` 0.8. Uniform sampling of big integers is implemented directly on
+# `rand::RngCore` in `random_sampling`, so it is not needed.
+num-bigint = "0.4.6"
 num-traits = "0.2.19"
 num-rational = "0.4.2"
 serde = { version = "1.0", optional = true, features = ["derive"] }
