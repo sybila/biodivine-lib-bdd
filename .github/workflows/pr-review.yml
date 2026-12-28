@@ -1,0 +1,38 @@
+name: pr-review
+
+# Answers the PR-Agent `/review`, `/describe`, `/improve` and `/ask` commands posted as pull
+# request comments, using the shared workflow from sybila/github-workflows. That workflow
+# documents the providers, how to choose a model or a context length in a comment, and which
+# comments it answers.
+#
+#   repository variable  PR_REVIEW_MODEL       prefixed model name, e.g.
+#                                              openrouter/anthropic/claude-sonnet-5
+#   repository variable  PR_REVIEW_MAX_TOKENS  optional context window in tokens (default: 32000)
+#   repository secrets   OPENROUTER_API_KEY, SYBILA_API_KEY, EINFRA_API_KEY, OPENCODE_GO_API_KEY
+#                        (only the keys of the providers that are used)
+#
+# Until `PR_REVIEW_MODEL` is set, the shared workflow fails a `/review` comment with a message
+# saying so, rather than silently doing nothing.
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  review:
+    # Pinned to a dated tag, like the other workflows in this repository.
+    uses: sybila/github-workflows/.github/workflows/pr-review.yml@2026-12-22
+    # A called workflow cannot have more permissions than the job that calls it.
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    with:
+      model: ${{ vars.PR_REVIEW_MODEL }}
+      max-tokens: ${{ vars.PR_REVIEW_MAX_TOKENS }}
+    secrets:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      SYBILA_API_KEY: ${{ secrets.SYBILA_API_KEY }}
+      EINFRA_API_KEY: ${{ secrets.EINFRA_API_KEY }}
+
+      OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}

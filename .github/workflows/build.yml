@@ -12,11 +12,48 @@ on:
     branches:
       - '*'
 
+env:
+  CARGO_TERM_COLOR: always
+  # Keep equal to `rust-version` and `min-rust-version` of the `validate` job.
+  RUST_VERSION: "1.99.0"
+  MIN_RUST_VERSION: "1.88.0"
+
 jobs:
+  # Formatting, docs, build check, tests, clippy, the minimum supported Rust version and code
+  # coverage, from the workflow shared by the Biodivine libraries. Pinned to a dated tag so that
+  # changes to the shared workflow do not silently change what this repository runs.
   validate:
-    uses: sybila/github-workflows/.github/workflows/rust-build-and-check.yml@main
+    uses: sybila/github-workflows/.github/workflows/rust-build-and-check.yml@2026-12-22
     with:
-      rust-version: "1.90.0"
+      rust-version: "1.99.0"
       min-rust-version: "1.88.0"
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      # Lets the shared workflow push `cargo fmt` fixes to pull request branches (optional).
+      FORMAT_PUSH_TOKEN: ${{ secrets.FORMAT_PUSH_TOKEN }}
+
+  # The shared workflow only ever builds with `--all-features`, so the code compiled without the
+  # optional `serde` feature is never checked there, and its clippy run does not cover the tests
+  # and examples. Check and lint those configurations here instead.
+  default-features:
+    name: Default features
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: "-D warnings"
+      RUSTDOCFLAGS: "-D warnings"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.MIN_RUST_VERSION }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: clippy
+      - run: cargo "+$RUST_VERSION" check --no-default-features
+      - run: cargo "+$MIN_RUST_VERSION" check --no-default-features
+      - run: cargo "+$RUST_VERSION" clippy --all-targets --no-default-features -- -D warnings
+      - run: cargo "+$RUST_VERSION" clippy --all-targets --all-features -- -D warnings
+      - run: cargo "+$RUST_VERSION" test --no-default-features
+
+      - run: cargo "+$RUST_VERSION" doc --no-deps --no-default-features

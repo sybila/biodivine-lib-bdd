@@ -7,10 +7,14 @@ name: Publish to crates.io and generate release info
 
 jobs:
   deploy:
-    uses: sybila/github-workflows/.github/workflows/rust-release-and-publish.yml@main
+    # Pinned to a dated tag so that changes to the shared workflow do not silently change
+    # what a release runs.
+    uses: sybila/github-workflows/.github/workflows/rust-release-and-publish.yml@2026-12-22
     with:
       min-rust-version: "1.88.0"
-      repository-url: "https://github.com/sybila/biodivine-lib-bdd"
     secrets:
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # The shared workflow passes this to the release-notes tool as `LLM_API_KEY`; the
+      # endpoint and model are configured in `.releasenotes.yml` (OpenRouter).
+      LLM_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
       CRATES_IO_API_TOKEN: ${{ secrets.CRATES_IO_API_TOKEN }}
