@@ -293,7 +293,7 @@ mod tests {
     use crate::{BddValuation, BddVariable, BddVariableSet};
     use num_bigint::{BigInt, BigUint};
     use num_rational::BigRational;
-    use num_traits::{One, Zero};
+    use num_traits::{One, ToPrimitive, Zero};
     use rand::{SeedableRng, rngs::StdRng};
 
     #[test]
@@ -381,35 +381,55 @@ mod tests {
     fn test_sample_big_rational_probability_large_denominator() {
         let mut rng = StdRng::seed_from_u64(42);
 
-        // Probabilities 0 and 1, with denominators too large for `u32`.
-        let large = BigInt::one() << 100u32;
+        // Plain 0/1 sanity checks. Note that `BigRational::new` reduces
+        // its arguments, so e.g. `0 / 2^100` and `2^100 / 2^100` become
+        // `0/1` and `1/1` and do *not* exercise the large-denominator
+        // path below.
         assert!(!sample_big_rational_probability(
             &mut rng,
-            &BigRational::new(BigInt::zero(), large.clone())
+            &BigRational::new(BigInt::zero(), BigInt::one())
         ));
         assert!(sample_big_rational_probability(
             &mut rng,
-            &BigRational::new(large.clone(), large)
+            &BigRational::new(BigInt::one(), BigInt::one())
         ));
 
-        // Probability 1/2 represented with a denominator above `u32::MAX`
-        // (and a bit length not divisible by 8), so it must take the
-        // `BigInt` sampling path rather than `random_ratio`.
-        let prob = BigRational::new(BigInt::one() << 64u32, BigInt::one() << 65u32);
+        // A probability of (2^64 + 1) / 2^65, i.e. just above 1/2. The
+        // ratio is irreducible (the numerator is odd, the denominator a
+        // power of two), so `BigRational::new` cannot reduce it to a
+        // `u32` ratio and sampling must take the `BigInt` path rather
+        // than the `random_ratio` fast path. The denominator's bit
+        // length (66) is also not divisible by 8, exercising the
+        // excess-bit masking in `sample_uniform_big_uint`.
+        let prob = BigRational::new(
+            (BigInt::one() << 64u32) + BigInt::one(),
+            BigInt::one() << 65u32,
+        );
+        // Guard against the ratio ever degenerating to the `u32` fast
+        // path again: if the denominator fitted in `u32`, this test
+        // would no longer exercise the new code.
+        assert!(prob.denom().to_u32().is_none());
+        assert!(prob.numer().to_u32().is_none());
+
         let mut found = 0u32;
         for _ in 0..10_000 {
             if sample_big_rational_probability(&mut rng, &prob) {
                 found += 1;
             }
         }
+        // The expected value is 5_000 (up to the negligible 2^-65
+        // excess over 1/2), so require the same 20% tolerance used
+        // for the other statistical sampling tests.
         assert!(
             found > 4000 && found < 6000,
             "{} not in [4000, 6000]",
             found
         );
 
-        // A small probability with a large denominator.
+        // A small probability with a large (irreducible) denominator:
+        // 1 / 2^100 also takes the `BigInt` path.
         let prob = BigRational::new(BigInt::one(), BigInt::one() << 100u32);
+        assert!(prob.denom().to_u32().is_none());
         for _ in 0..100 {
             assert!(!sample_big_rational_probability(&mut rng, &prob));
         }
