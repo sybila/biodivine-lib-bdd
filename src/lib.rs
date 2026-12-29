@@ -115,7 +115,7 @@ const NOT_IN_VAR_NAME: [char; 11] = ['!', '&', '|', '^', '=', '<', '>', '(', ')'
 ///
 /// To create `Bdd`s for atomic formulas, use a `BddVariableSet`. The
 /// low-level `Bdd::mk_*` constructors (e.g. [`Bdd::mk_true`],
-/// [`Bdd::mk_var`], [`Bdd::mk_dnf`]) can also be used directly when no
+/// [`Bdd::mk_var`], [`Bdd::mk_literal`]) can also be used directly when no
 /// variable set is available, but they take a bare variable count instead
 /// of tracking variable names, so the `BddVariableSet`-based constructors
 /// remain the idiomatic way of creating BDDs.

@@ -3,26 +3,12 @@ use crate::{Bdd, BddPartialValuation, BddPointer, BddValuation, BddVariable};
 use num_bigint::BigUint;
 
 impl Bdd {
-    /// Construct a `Bdd` over `num_vars` variables from a disjunctive normal
-    /// form: interpret each `BddPartialValuation` in `dnf` as a conjunctive
-    /// clause, and produce a disjunction of such clauses.
-    ///
-    /// This uses a specialized algorithm that builds the BDD directly by
-    /// recursively "splitting" the clauses, avoiding a lot of memory
-    /// copying. When the number of variables is high and the number of
-    /// clauses low, this could be slightly slower due to all the recursion.
-    ///
-    /// **Note:** The idiomatic way to create BDDs is through a
-    /// [`crate::BddVariableSet`] (see [`crate::BddVariableSet::mk_dnf_ref`]). This
-    /// low-level constructor is provided for cases where no variable set
-    /// is available (or its variable names are irrelevant). `num_vars`
-    /// must be the same as for every other `Bdd` this `Bdd` is combined
-    /// with, otherwise the resulting BDDs will not be compatible with
-    /// each other.
-    ///
-    /// *Panics:* All variables in `dnf` must be valid variable indices,
-    /// i.e. smaller than `num_vars`.
-    pub fn mk_dnf(num_vars: u16, dnf: &[&BddPartialValuation]) -> Bdd {
+    /// **(internal)** A specialized algorithm for constructing BDDs from DNFs. It builds the BDD
+    /// directly by recursively "splitting" the clauses. The advantage is that we avoid a lot of
+    /// memory copying. The disadvantage is that when the number of variables is high and the
+    /// number of clauses low, this could be slightly slower due to all the recursion. However,
+    /// it definitely needs to be tested at some point.
+    pub(crate) fn mk_dnf(num_vars: u16, dnf: &[&BddPartialValuation]) -> Bdd {
         fn _rec(mut var: u16, num_vars: u16, dnf: &[&BddPartialValuation]) -> Bdd {
             loop {
                 if dnf.is_empty() {
@@ -150,25 +136,8 @@ impl Bdd {
         result*/
     }
 
-    /// [`BddValuation`] version of [`Bdd::mk_dnf`]: interpret each
-    /// `BddValuation` in `dnf` as a conjunctive clause over all variables,
-    /// and produce a disjunction of such clauses.
-    ///
-    /// **Note:** The idiomatic way to create BDDs is through a
-    /// [`crate::BddVariableSet`] (see [`crate::BddVariableSet::mk_dnf_valuation_ref`]).
-    /// This low-level constructor is provided for cases where no variable
-    /// set is available (or its variable names are irrelevant). `num_vars`
-    /// must be the same as for every other `Bdd` this `Bdd` is combined
-    /// with, otherwise the resulting BDDs will not be compatible with
-    /// each other.
-    ///
-    /// *Panics:* Every valuation in `dnf` must have exactly `num_vars`
-    /// values.
-    pub fn mk_dnf_valuation(num_vars: u16, dnf: &[&BddValuation]) -> Bdd {
-        assert!(
-            dnf.iter().all(|valuation| valuation.num_vars() == num_vars),
-            "All valuations in `dnf` must have exactly `num_vars` values."
-        );
+    /// [BddValuation] version of [Bdd::mk_dnf]
+    pub(crate) fn mk_dnf_valuation(num_vars: u16, dnf: &[&BddValuation]) -> Bdd {
         fn _rec(mut var: u16, num_vars: u16, dnf: &[&BddValuation]) -> Bdd {
             loop {
                 if dnf.is_empty() {
