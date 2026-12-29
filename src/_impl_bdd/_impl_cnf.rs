@@ -159,6 +159,11 @@ impl Bdd {
     /// *Panics:* Every valuation in `cnf` must have exactly
     /// `ctx.num_vars()` values.
     pub fn mk_cnf_valuation(ctx: &BddVariableSet, cnf: &[&BddValuation]) -> Bdd {
+        assert!(
+            cnf.iter()
+                .all(|valuation| valuation.num_vars() == ctx.num_vars()),
+            "All valuations in `cnf` must have exactly `ctx.num_vars()` values."
+        );
         fn _rec(mut var: u16, ctx: &BddVariableSet, cnf: &[&BddValuation]) -> Bdd {
             loop {
                 if cnf.is_empty() {

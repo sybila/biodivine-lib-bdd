@@ -157,3 +157,40 @@ fn mk_cnf_and_mk_cnf_valuation() {
         Bdd::mk_cnf_valuation(&set, &valuation_refs)
     );
 }
+
+#[test]
+#[should_panic]
+fn mk_dnf_with_out_of_range_variable_panics() {
+    let clauses = [BddPartialValuation::from_values(&[(var(3), true)])];
+    let dnf_refs: Vec<&BddPartialValuation> = clauses.iter().collect();
+    let _ = Bdd::mk_dnf(3, &dnf_refs);
+}
+
+#[test]
+#[should_panic]
+fn mk_cnf_with_out_of_range_variable_panics() {
+    let set = BddVariableSet::new_anonymous(3);
+    let clauses = [BddPartialValuation::from_values(&[(var(3), true)])];
+    let cnf_refs: Vec<&BddPartialValuation> = clauses.iter().collect();
+    let _ = Bdd::mk_cnf(&set, &cnf_refs);
+}
+
+#[test]
+#[should_panic]
+fn mk_cnf_valuation_with_too_short_valuation_panics() {
+    // Single-clause case: previously this slipped through the recursion
+    // and silently produced a BDD instead of panicking.
+    let set = BddVariableSet::new_anonymous(3);
+    let valuations = [BddValuation::new(vec![true, false])];
+    let valuation_refs: Vec<&BddValuation> = valuations.iter().collect();
+    let _ = Bdd::mk_cnf_valuation(&set, &valuation_refs);
+}
+
+#[test]
+#[should_panic]
+fn mk_cnf_valuation_with_too_long_valuation_panics() {
+    let set = BddVariableSet::new_anonymous(3);
+    let valuations = [BddValuation::new(vec![true, false, true, false])];
+    let valuation_refs: Vec<&BddValuation> = valuations.iter().collect();
+    let _ = Bdd::mk_cnf_valuation(&set, &valuation_refs);
+}
