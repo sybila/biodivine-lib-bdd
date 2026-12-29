@@ -20,7 +20,7 @@ impl Bdd {
                     for cx in &dnf[1..] {
                         assert_eq!(*cx, c);
                     }
-                    return Bdd::mk_partial_valuation(num_vars, c);
+                    return Bdd::mk_conjunctive_clause(num_vars, c);
                 }
 
                 // If we ever get to this point, the dnf should be always either empty,

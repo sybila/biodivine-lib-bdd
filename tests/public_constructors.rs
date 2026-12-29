@@ -68,27 +68,53 @@ fn mk_literal_with_out_of_range_variable_panics() {
 }
 
 #[test]
-fn mk_partial_valuation_matches_conjunctive_clause() {
+fn mk_conjunctive_clause_matches_variable_set() {
     let set = BddVariableSet::new_anonymous(5);
     let clause =
         BddPartialValuation::from_values(&[(var(0), true), (var(2), false), (var(4), true)]);
     assert_eq!(
         set.mk_conjunctive_clause(&clause),
-        Bdd::mk_partial_valuation(5, &clause)
+        Bdd::mk_conjunctive_clause(5, &clause)
     );
     assert_eq!(
-        Bdd::mk_partial_valuation(5, &BddPartialValuation::empty()),
+        Bdd::mk_conjunctive_clause(5, &BddPartialValuation::empty()),
         Bdd::mk_true(5)
     );
     assert_eq!(
-        Bdd::mk_partial_valuation(5, &clause),
+        Bdd::mk_conjunctive_clause(5, &clause),
         set.eval_expression_string("x_0 & !x_2 & x_4")
     );
 }
 
 #[test]
 #[should_panic]
-fn mk_partial_valuation_with_out_of_range_variable_panics() {
+fn mk_conjunctive_clause_with_out_of_range_variable_panics() {
     let clause = BddPartialValuation::from_values(&[(var(5), true)]);
-    let _ = Bdd::mk_partial_valuation(5, &clause);
+    let _ = Bdd::mk_conjunctive_clause(5, &clause);
+}
+
+#[test]
+fn mk_disjunctive_clause_matches_variable_set() {
+    let set = BddVariableSet::new_anonymous(5);
+    let clause =
+        BddPartialValuation::from_values(&[(var(0), true), (var(2), false), (var(4), true)]);
+    assert_eq!(
+        set.mk_disjunctive_clause(&clause),
+        Bdd::mk_disjunctive_clause(5, &clause)
+    );
+    assert_eq!(
+        Bdd::mk_disjunctive_clause(5, &BddPartialValuation::empty()),
+        Bdd::mk_false(5)
+    );
+    assert_eq!(
+        Bdd::mk_disjunctive_clause(5, &clause),
+        set.eval_expression_string("x_0 | !x_2 | x_4")
+    );
+}
+
+#[test]
+#[should_panic]
+fn mk_disjunctive_clause_with_out_of_range_variable_panics() {
+    let clause = BddPartialValuation::from_values(&[(var(5), true)]);
+    let _ = Bdd::mk_disjunctive_clause(5, &clause);
 }

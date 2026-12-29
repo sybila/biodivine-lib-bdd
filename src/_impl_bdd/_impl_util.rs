@@ -505,9 +505,9 @@ impl Bdd {
         }
     }
 
-    /// Create a new `Bdd` for the conjunction of literals in `valuation`
+    /// Create a new `Bdd` for the conjunction of literals in `clause`
     /// over `num_vars` variables, i.e. the formula `x & !y & z & ...` for
-    /// the fixed values in `valuation`. An empty valuation evaluates to
+    /// the fixed values in `clause`. An empty clause evaluates to
     /// `true`.
     ///
     /// This is equivalent to [`BddVariableSet::mk_conjunctive_clause`], but
@@ -520,7 +520,7 @@ impl Bdd {
     /// `Bdd` this `Bdd` is combined with, otherwise the resulting BDDs
     /// will not be compatible with each other.
     ///
-    /// *Panics:* All variables in `valuation` must be valid variable
+    /// *Panics:* All variables in `clause` must be valid variable
     /// indices, i.e. smaller than `num_vars`.
     ///
     /// ```rust
@@ -530,16 +530,16 @@ impl Bdd {
     ///     (BddVariable::from_index(0), true),
     ///     (BddVariable::from_index(2), false),
     /// ]);
-    /// let bdd = Bdd::mk_partial_valuation(3, &clause);
+    /// let bdd = Bdd::mk_conjunctive_clause(3, &clause);
     /// assert_eq!(
     ///     bdd,
     ///     Bdd::mk_var(3, BddVariable::from_index(0))
     ///         .and(&Bdd::mk_not_var(3, BddVariable::from_index(2)))
     /// );
     /// ```
-    pub fn mk_partial_valuation(num_vars: u16, valuation: &BddPartialValuation) -> Bdd {
+    pub fn mk_conjunctive_clause(num_vars: u16, clause: &BddPartialValuation) -> Bdd {
         let mut bdd = Bdd::mk_true(num_vars);
-        for (var, value) in valuation.to_values().into_iter().rev() {
+        for (var, value) in clause.to_values().into_iter().rev() {
             assert!(var.0 < num_vars, "Invalid variable id.");
             let node = if value {
                 BddNode::mk_node(var, BddPointer::zero(), bdd.root_pointer())
@@ -547,6 +547,64 @@ impl Bdd {
                 BddNode::mk_node(var, bdd.root_pointer(), BddPointer::zero())
             };
             bdd.push_node(node);
+        }
+
+        bdd
+    }
+
+    /// Create a new `Bdd` for the disjunction of literals in `clause`
+    /// over `num_vars` variables, i.e. the formula `x | !y | z | ...` for
+    /// the fixed values in `clause`. An empty clause evaluates to
+    /// `false`.
+    ///
+    /// This is equivalent to [`BddVariableSet::mk_disjunctive_clause`], but
+    /// does not require a variable set.
+    ///
+    /// **Note:** The idiomatic way to create BDDs is through a
+    /// [`BddVariableSet`]. This low-level constructor is provided for
+    /// cases where no variable set is available (or its variable names
+    /// are irrelevant). `num_vars` must be the same as for every other
+    /// `Bdd` this `Bdd` is combined with, otherwise the resulting BDDs
+    /// will not be compatible with each other.
+    ///
+    /// *Panics:* All variables in `clause` must be valid variable
+    /// indices, i.e. smaller than `num_vars`.
+    ///
+    /// ```rust
+    /// use biodivine_lib_bdd::{Bdd, BddPartialValuation, BddVariable};
+    ///
+    /// let clause = BddPartialValuation::from_values(&[
+    ///     (BddVariable::from_index(0), true),
+    ///     (BddVariable::from_index(2), false),
+    /// ]);
+    /// let bdd = Bdd::mk_disjunctive_clause(3, &clause);
+    /// assert_eq!(
+    ///     bdd,
+    ///     Bdd::mk_var(3, BddVariable::from_index(0))
+    ///         .or(&Bdd::mk_not_var(3, BddVariable::from_index(2)))
+    /// );
+    /// ```
+    pub fn mk_disjunctive_clause(num_vars: u16, clause: &BddPartialValuation) -> Bdd {
+        let values = clause.to_values();
+        if values.is_empty() {
+            return Self::mk_false(num_vars);
+        }
+
+        let mut bdd = Bdd::mk_true(num_vars);
+        // In the first iteration, we want to consider zero as the root
+        // instead of one. So we use a variable which is pre-set in the
+        // first iteration but will evaluate to the real root in later
+        // iterations.
+        let mut shadow_root = BddPointer::zero();
+        for (var, value) in values.into_iter().rev() {
+            assert!(var.0 < num_vars, "Invalid variable id.");
+            let node = if value {
+                BddNode::mk_node(var, shadow_root, BddPointer::one())
+            } else {
+                BddNode::mk_node(var, BddPointer::one(), shadow_root)
+            };
+            bdd.push_node(node);
+            shadow_root = bdd.root_pointer();
         }
 
         bdd
