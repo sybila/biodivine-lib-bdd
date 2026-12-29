@@ -1,8 +1,5 @@
 use super::*;
-use std::{
-    convert::TryFrom,
-    fmt::{Display, Formatter},
-};
+use std::fmt::{Display, Formatter};
 
 impl BddVariableSet {
     /// Create a new `BddVariableSet` with anonymous variables `(x_0, ..., x_{n-1})` where `n` is
