@@ -78,6 +78,28 @@
 //! In order to create complex boolean combinations of these basic `Bdd`s, we can use different
 //! techniques which are described in the next section of this tutorial.
 //!
+//! ## Low-level constructors
+//!
+//! Creating a `BddVariableSet` is the idiomatic and safest way of creating BDDs, because it
+//! tracks variable names and guarantees that all BDDs share the same variable count. For
+//! low-level use cases where no variable set is available (or its variable names are
+//! irrelevant), the same basic formulas can also be built directly with the `Bdd::mk_*`
+//! constructors, which take a bare variable count instead:
+//!
+//! ```rust
+//! use biodivine_lib_bdd::{Bdd, BddVariable};
+//!
+//! let tt = Bdd::mk_true(4);                          // constant true formula
+//! let v0 = Bdd::mk_var(4, BddVariable::from_index(0)); // bdd for formula (v0)
+//! let not_v1 = Bdd::mk_not_var(4, BddVariable::from_index(1)); // bdd for formula (!v1)
+//! assert_eq!(tt, Bdd::mk_true(4));
+//! assert_ne!(v0, not_v1);
+//! ```
+//!
+//! Mind that `num_vars` must be the same for every BDD that is combined with the result of
+//! such a constructor, otherwise the BDDs will not be compatible with each other. Whenever
+//! a `BddVariableSet` is available, prefer using it instead.
+//!
 //! **Notice that `BddVariableSet` can be cloned.** This creates a new set with the exact same
 //! variables. The `BddVariable` and `Bdd` objects can be then used with both the original
 //! and cloned set interchangeably. `Bdd` objects are also cloneable (since they are just

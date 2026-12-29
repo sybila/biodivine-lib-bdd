@@ -1,12 +1,23 @@
 use crate::{Bdd, BddPartialValuation, BddPointer, BddValuation, BddVariable, BddVariableSet};
 
 impl Bdd {
-    /// **(internal)** A specialized algorithm for constructing BDDs from CNFs. It builds the BDD
-    /// directly by recursively "splitting" the clauses. The advantage is that we avoid a lot of
-    /// memory copying. The disadvantage is that when the number of variables is high and the
-    /// number of clauses low, this could be slightly slower due to all the recursion. However,
-    /// it definitely needs to be tested at some point.
-    pub(crate) fn mk_cnf(ctx: &BddVariableSet, cnf: &[&BddPartialValuation]) -> Bdd {
+    /// Construct a `Bdd` from a conjunctive normal form: interpret each
+    /// `BddPartialValuation` in `cnf` as a disjunctive clause, and produce
+    /// a conjunction of such clauses.
+    ///
+    /// This uses a specialized algorithm that builds the BDD directly by
+    /// recursively "splitting" the clauses, avoiding a lot of memory
+    /// copying. When the number of variables is high and the number of
+    /// clauses low, this could be slightly slower due to all the recursion.
+    ///
+    /// **Note:** The idiomatic way to create BDDs is through a
+    /// [`BddVariableSet`] (see [`BddVariableSet::mk_cnf_ref`]). This
+    /// constructor still takes the variable set, as it needs it to build
+    /// the individual disjunctive clauses; it is exposed mainly for
+    /// symmetry with the other `Bdd::mk_*` constructors.
+    ///
+    /// *Panics:* All variables in `cnf` must belong to `ctx`.
+    pub fn mk_cnf(ctx: &BddVariableSet, cnf: &[&BddPartialValuation]) -> Bdd {
         fn _rec(mut var: u16, ctx: &BddVariableSet, cnf: &[&BddPartialValuation]) -> Bdd {
             loop {
                 if cnf.is_empty() {
@@ -135,8 +146,19 @@ impl Bdd {
         }*/
     }
 
-    /// [BddValuation] version of [Bdd::mk_cnf]
-    pub(crate) fn mk_cnf_valuation(ctx: &BddVariableSet, cnf: &[&BddValuation]) -> Bdd {
+    /// [`BddValuation`] version of [`Bdd::mk_cnf`]: interpret each
+    /// `BddValuation` in `cnf` as a disjunctive clause over all variables
+    /// of `ctx`, and produce a conjunction of such clauses.
+    ///
+    /// **Note:** The idiomatic way to create BDDs is through a
+    /// [`BddVariableSet`] (see [`BddVariableSet::mk_cnf_valuation_ref`]).
+    /// This constructor still takes the variable set, as it needs it to
+    /// build the individual disjunctive clauses; it is exposed mainly for
+    /// symmetry with the other `Bdd::mk_*` constructors.
+    ///
+    /// *Panics:* Every valuation in `cnf` must have exactly
+    /// `ctx.num_vars()` values.
+    pub fn mk_cnf_valuation(ctx: &BddVariableSet, cnf: &[&BddValuation]) -> Bdd {
         fn _rec(mut var: u16, ctx: &BddVariableSet, cnf: &[&BddValuation]) -> Bdd {
             loop {
                 if cnf.is_empty() {

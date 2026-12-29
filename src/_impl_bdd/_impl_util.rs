@@ -395,29 +395,109 @@ impl Bdd {
         self.0[node.to_index()].var
     }
 
-    /// **(internal)** Create a new `Bdd` for the `false` formula.
-    pub(crate) fn mk_false(num_vars: u16) -> Bdd {
+    /// Create a new `Bdd` for the `false` formula over `num_vars` variables.
+    ///
+    /// **Note:** The idiomatic way to create BDDs is through a
+    /// [`BddVariableSet`] (see [`BddVariableSet::mk_false`]). This low-level
+    /// constructor is provided for cases where no variable set is available
+    /// (or its variable names are irrelevant). `num_vars` must be the same
+    /// as for every other `Bdd` this `Bdd` is combined with, otherwise the
+    /// resulting BDDs will not be compatible with each other.
+    ///
+    /// ```rust
+    /// use biodivine_lib_bdd::Bdd;
+    ///
+    /// let ff = Bdd::mk_false(3);
+    /// assert!(ff.is_false());
+    /// assert_eq!(3, ff.num_vars());
+    /// ```
+    pub fn mk_false(num_vars: u16) -> Bdd {
         Bdd(vec![BddNode::mk_zero(num_vars)])
     }
 
-    /// **(internal)** Create a new `Bdd` for the `true` formula.
-    pub(crate) fn mk_true(num_vars: u16) -> Bdd {
+    /// Create a new `Bdd` for the `true` formula over `num_vars` variables.
+    ///
+    /// **Note:** The idiomatic way to create BDDs is through a
+    /// [`BddVariableSet`] (see [`BddVariableSet::mk_true`]). This low-level
+    /// constructor is provided for cases where no variable set is available
+    /// (or its variable names are irrelevant). `num_vars` must be the same
+    /// as for every other `Bdd` this `Bdd` is combined with, otherwise the
+    /// resulting BDDs will not be compatible with each other.
+    ///
+    /// ```rust
+    /// use biodivine_lib_bdd::Bdd;
+    ///
+    /// let tt = Bdd::mk_true(3);
+    /// assert!(tt.is_true());
+    /// assert_eq!(3, tt.num_vars());
+    /// ```
+    pub fn mk_true(num_vars: u16) -> Bdd {
         Bdd(vec![BddNode::mk_zero(num_vars), BddNode::mk_one(num_vars)])
     }
 
-    pub(crate) fn mk_var(num_vars: u16, var: BddVariable) -> Bdd {
+    /// Create a new `Bdd` for the `var` formula over `num_vars` variables.
+    ///
+    /// **Note:** The idiomatic way to create BDDs is through a
+    /// [`BddVariableSet`] (see [`BddVariableSet::mk_var`]). This low-level
+    /// constructor is provided for cases where no variable set is available
+    /// (or its variable names are irrelevant). `num_vars` must be the same
+    /// as for every other `Bdd` this `Bdd` is combined with, otherwise the
+    /// resulting BDDs will not be compatible with each other.
+    ///
+    /// *Panics:* `var` must be a valid variable index, i.e. `var < num_vars`.
+    ///
+    /// ```rust
+    /// use biodivine_lib_bdd::{Bdd, BddVariable};
+    ///
+    /// let x = Bdd::mk_var(3, BddVariable::from_index(1));
+    /// assert_eq!(x, Bdd::mk_literal(3, BddVariable::from_index(1), true));
+    /// ```
+    pub fn mk_var(num_vars: u16, var: BddVariable) -> Bdd {
+        assert!(var.0 < num_vars, "Invalid variable id.");
         let mut bdd = Self::mk_true(num_vars);
         bdd.push_node(BddNode::mk_node(var, BddPointer::zero(), BddPointer::one()));
         bdd
     }
 
-    pub(crate) fn mk_not_var(num_vars: u16, var: BddVariable) -> Bdd {
+    /// Create a new `Bdd` for the `!var` formula over `num_vars` variables.
+    ///
+    /// **Note:** The idiomatic way to create BDDs is through a
+    /// [`BddVariableSet`] (see [`BddVariableSet::mk_not_var`]). This
+    /// low-level constructor is provided for cases where no variable set
+    /// is available (or its variable names are irrelevant). `num_vars`
+    /// must be the same as for every other `Bdd` this `Bdd` is combined
+    /// with, otherwise the resulting BDDs will not be compatible with
+    /// each other.
+    ///
+    /// *Panics:* `var` must be a valid variable index, i.e. `var < num_vars`.
+    ///
+    /// ```rust
+    /// use biodivine_lib_bdd::{Bdd, BddVariable};
+    ///
+    /// let not_x = Bdd::mk_not_var(3, BddVariable::from_index(1));
+    /// assert_eq!(not_x, Bdd::mk_literal(3, BddVariable::from_index(1), false));
+    /// ```
+    pub fn mk_not_var(num_vars: u16, var: BddVariable) -> Bdd {
+        assert!(var.0 < num_vars, "Invalid variable id.");
         let mut bdd = Self::mk_true(num_vars);
         bdd.push_node(BddNode::mk_node(var, BddPointer::one(), BddPointer::zero()));
         bdd
     }
 
-    pub(crate) fn mk_literal(num_vars: u16, var: BddVariable, value: bool) -> Bdd {
+    /// Create a new `Bdd` for the `var <=> value` formula over `num_vars`
+    /// variables, i.e. [`Bdd::mk_var`] if `value` is `true` and
+    /// [`Bdd::mk_not_var`] otherwise.
+    ///
+    /// **Note:** The idiomatic way to create BDDs is through a
+    /// [`BddVariableSet`] (see [`BddVariableSet::mk_literal`]). This
+    /// low-level constructor is provided for cases where no variable set
+    /// is available (or its variable names are irrelevant). `num_vars`
+    /// must be the same as for every other `Bdd` this `Bdd` is combined
+    /// with, otherwise the resulting BDDs will not be compatible with
+    /// each other.
+    ///
+    /// *Panics:* `var` must be a valid variable index, i.e. `var < num_vars`.
+    pub fn mk_literal(num_vars: u16, var: BddVariable, value: bool) -> Bdd {
         if value {
             Self::mk_var(num_vars, var)
         } else {
@@ -425,9 +505,42 @@ impl Bdd {
         }
     }
 
-    pub(crate) fn mk_partial_valuation(num_vars: u16, valuation: &BddPartialValuation) -> Bdd {
+    /// Create a new `Bdd` for the conjunction of literals in `valuation`
+    /// over `num_vars` variables, i.e. the formula `x & !y & z & ...` for
+    /// the fixed values in `valuation`. An empty valuation evaluates to
+    /// `true`.
+    ///
+    /// This is equivalent to [`BddVariableSet::mk_conjunctive_clause`], but
+    /// does not require a variable set.
+    ///
+    /// **Note:** The idiomatic way to create BDDs is through a
+    /// [`BddVariableSet`]. This low-level constructor is provided for
+    /// cases where no variable set is available (or its variable names
+    /// are irrelevant). `num_vars` must be the same as for every other
+    /// `Bdd` this `Bdd` is combined with, otherwise the resulting BDDs
+    /// will not be compatible with each other.
+    ///
+    /// *Panics:* All variables in `valuation` must be valid variable
+    /// indices, i.e. smaller than `num_vars`.
+    ///
+    /// ```rust
+    /// use biodivine_lib_bdd::{Bdd, BddPartialValuation, BddVariable};
+    ///
+    /// let clause = BddPartialValuation::from_values(&[
+    ///     (BddVariable::from_index(0), true),
+    ///     (BddVariable::from_index(2), false),
+    /// ]);
+    /// let bdd = Bdd::mk_partial_valuation(3, &clause);
+    /// assert_eq!(
+    ///     bdd,
+    ///     Bdd::mk_var(3, BddVariable::from_index(0))
+    ///         .and(&Bdd::mk_not_var(3, BddVariable::from_index(2)))
+    /// );
+    /// ```
+    pub fn mk_partial_valuation(num_vars: u16, valuation: &BddPartialValuation) -> Bdd {
         let mut bdd = Bdd::mk_true(num_vars);
         for (var, value) in valuation.to_values().into_iter().rev() {
+            assert!(var.0 < num_vars, "Invalid variable id.");
             let node = if value {
                 BddNode::mk_node(var, BddPointer::zero(), bdd.root_pointer())
             } else {
