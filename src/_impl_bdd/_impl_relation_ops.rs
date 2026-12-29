@@ -176,7 +176,7 @@ impl Bdd {
     ///
     /// `BddPartialValuation` version of `Bdd::select`
     pub fn select_valuation(&self, valuation: &BddPartialValuation) -> Bdd {
-        let valuation_bdd = Bdd::mk_partial_valuation(self.num_vars(), valuation);
+        let valuation_bdd = Bdd::mk_conjunctive_clause(self.num_vars(), valuation);
         self.and(&valuation_bdd)
     }
 

@@ -113,7 +113,12 @@ const NOT_IN_VAR_NAME: [char; 11] = ['!', '&', '|', '^', '=', '<', '>', '(', ')'
 
 /// An array-based encoding of the binary decision diagram implementing basic logical operations.
 ///
-/// To create `Bdd`s for atomic formulas, use a `BddVariableSet`.
+/// To create `Bdd`s for atomic formulas, use a `BddVariableSet`. The
+/// low-level `Bdd::mk_*` constructors (e.g. [`Bdd::mk_true`],
+/// [`Bdd::mk_var`], [`Bdd::mk_literal`]) can also be used directly when no
+/// variable set is available, but they take a bare variable count instead
+/// of tracking variable names, so the `BddVariableSet`-based constructors
+/// remain the idiomatic way of creating BDDs.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Bdd(Vec<BddNode>);
@@ -193,6 +198,10 @@ pub struct ValuationsOfClauseIterator {
 
 /// Maintains the set of variables that can appear in a `Bdd`.
 /// Used to create new `Bdd`s for basic formulas.
+///
+/// This is the idiomatic way of creating BDDs. For low-level use cases
+/// where no variable set is available, the `Bdd::mk_*` constructors can
+/// be used directly instead, taking a bare variable count.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct BddVariableSet {
